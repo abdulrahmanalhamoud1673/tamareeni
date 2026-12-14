@@ -45,7 +45,7 @@
   }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0}
+html,body{margin:0;padding:0;overflow-x:clip}
 /* توهّج ناعم بلون الهوية خلف أعلى الشاشة + حبيبات خفيفة جداً تكسر الفراغ المسطّح */
 body::before{content:'';position:fixed;inset:0 0 auto;height:420px;pointer-events:none;z-index:0;
   background:
@@ -65,9 +65,34 @@ button{cursor:pointer}
 
 #app{max-width:560px;margin:0 auto;padding:0 20px 136px}
 
-/* حركة دخول خفيفة لكل شاشة جديدة */
-@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-#app.in{animation:pageIn .3s cubic-bezier(.22,.9,.3,1) both}
+/* ---------- شاشة الإقلاع ---------- */
+#splash{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:var(--bg);
+  transition:opacity .42s ease, visibility .42s}
+#splash.gone{opacity:0;visibility:hidden;pointer-events:none}
+.sp-in{display:flex;flex-direction:column;align-items:center;gap:0;text-align:center;
+  animation:spIn .7s cubic-bezier(.2,1,.3,1) both}
+@keyframes spIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+.sp-mark{width:88px;height:88px;border-radius:28px;display:grid;place-items:center;color:var(--acc-fg);
+  background:linear-gradient(145deg,var(--accf),color-mix(in srgb,var(--vio) 60%,var(--accf)));
+  box-shadow:0 24px 50px -18px color-mix(in srgb,var(--acc) 70%,transparent)}
+.sp-mark svg{width:46px;height:46px;stroke-width:1.9}
+.sp-name{margin-top:20px;font-size:30px;font-weight:700;letter-spacing:-.8px}
+.sp-tag{margin-top:5px;font-style:normal;font-size:13.5px;color:var(--mut)}
+.sp-bar{margin-top:26px;width:118px;height:3px;border-radius:99px;overflow:hidden;
+  background:color-mix(in srgb,var(--mut) 22%,transparent)}
+.sp-bar s{display:block;height:100%;width:45%;border-radius:99px;background:var(--accf);
+  animation:spBar 1.1s cubic-bezier(.6,0,.4,1) infinite}
+@keyframes spBar{0%{transform:translateX(130%)}100%{transform:translateX(-285%)}}
+@media (prefers-reduced-motion:reduce){.sp-in,.sp-bar s{animation:none}}
+
+/* حركة دخول الشاشات — باتجاه حركتك، زي التطبيقات الأصلية */
+@keyframes pgNext{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@keyframes pgPrev{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
+@keyframes pgPush{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+#app.in-next{animation:pgNext .3s cubic-bezier(.22,.9,.3,1) both}
+#app.in-prev{animation:pgPrev .3s cubic-bezier(.22,.9,.3,1) both}
+#app.in-push{animation:pgPush .32s cubic-bezier(.22,.9,.3,1) both}
+@media (prefers-reduced-motion:reduce){#app.in-next,#app.in-prev,#app.in-push{animation:none}}
 
 /* ---------- الترويسة: لاصقة بأعلى الشاشة بخلفية زجاجية ---------- */
 header{
@@ -156,6 +181,27 @@ header .streak{color:var(--acc);font-weight:600}
 .hero-txt i{font-style:normal;font-size:12.5px;color:var(--mut)}
 .hero-go{position:relative;flex:none;font-size:14px;font-weight:700;color:#fff;padding:11px 20px;border-radius:99px;
   background:var(--dc);box-shadow:0 10px 22px -12px var(--dc)}
+
+/* ---------- لافتة الرجوع بعد انقطاع ---------- */
+.comeback{display:flex;gap:12px;align-items:flex-start;margin-top:14px;padding:15px 16px;
+  border-radius:var(--r);border:1px solid color-mix(in srgb,var(--acc) 30%,var(--line));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 13%,var(--card)),var(--card) 75%)}
+.comeback b{display:block;font-size:14.5px;font-weight:700;letter-spacing:-.2px}
+.comeback em{display:block;font-style:normal;margin-top:3px;font-size:12.8px;line-height:1.55;color:var(--mut)}
+.cbi{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;
+  color:var(--acc-fg);background:var(--accf)}
+.cbi svg{width:19px;height:19px}
+
+/* ---------- ثلاثة أرقام تحت البطاقة الرئيسية ---------- */
+.hstttl{color:var(--mut);font-size:11.5px;font-weight:600;letter-spacing:.03em;margin:16px 2px 7px}
+.hstats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.hst{background:var(--card);border:1px solid var(--line);border-radius:15px;
+  padding:12px 8px;text-align:center;box-shadow:var(--sh)}
+.hst b{display:block;font-size:22px;font-weight:700;letter-spacing:-.6px;line-height:1.15;
+  font-variant-numeric:tabular-nums;color:var(--acc)}
+.hst b s{text-decoration:none;font-size:12px;font-weight:600;margin-inline-start:3px;color:var(--mut)}
+.hst em{display:block;font-style:normal;margin-top:3px;font-size:10.8px;font-weight:600;
+  color:var(--mut);letter-spacing:.01em}
 
 .daylist{display:flex;flex-direction:column;gap:10px}
 .day{
@@ -297,11 +343,6 @@ header h1.dlbl .dicon svg{width:21px;height:21px}
 .note::before{content:'';position:absolute;right:0;top:8px;width:5px;height:5px;border-radius:50%;background:var(--mut)}
 .noteinput{width:100%;margin-top:6px;background:var(--soft);border:1px solid var(--line);
   border-radius:8px;padding:9px 12px;font-size:14px}
-/* مجموعة السوبرست: إطار متقطّع بلون اليوم يلمّ التمرينين مع بعض */
-.ssgroup{border:1px dashed color-mix(in srgb,var(--dc) 45%,var(--line));border-radius:22px;
-  background:color-mix(in srgb,var(--dc) 5%,transparent);padding:10px 10px 0;margin-bottom:12px}
-.ssgroup .ex{box-shadow:none}
-.sslabel{color:var(--dc);font-size:11px;font-weight:700;padding:4px 4px 10px}
 .head{display:flex;gap:14px;align-items:flex-start;margin-bottom:16px}
 .head > div{flex:1;min-width:0}
 .thumb{width:56px;height:56px;flex:none;border:1px solid var(--line);border-radius:8px;
@@ -319,18 +360,18 @@ header h1.dlbl .dicon svg{width:21px;height:21px}
 #photo img{width:100%;border:1px solid var(--line);border-radius:10px;display:block}
 #photo figcaption{color:var(--mut);font-size:13px;margin-top:7px}
 
-.heads{display:grid;grid-template-columns:18px 1fr 1fr 46px 26px;gap:8px;
+.heads{display:grid;grid-template-columns:16px 1.25fr 1fr 40px 22px;gap:6px;
   color:var(--mut);font-size:12px;text-align:center;margin-bottom:8px}
-.set{display:grid;grid-template-columns:18px 1fr 1fr 46px 26px;gap:8px;align-items:center;margin-bottom:10px}
+.set{display:grid;grid-template-columns:16px 1.25fr 1fr 40px 22px;gap:6px;align-items:center;margin-bottom:10px}
 .del{background:none;border:0;color:var(--mut);opacity:.5;padding:0;display:grid;place-items:center;height:44px}
 .del:active{opacity:1;color:var(--tx)}
 .set.done{opacity:.4}
 .set > .n{text-align:center;color:var(--mut);font-size:14px;font-variant-numeric:tabular-nums}
 .num{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.num button{flex:none;width:36px;background:none;border:0;color:var(--mut);font-size:20px;padding:11px 0;line-height:1}
+.num button{flex:none;width:28px;background:none;border:0;color:var(--mut);font-size:19px;padding:11px 0;line-height:1}
 .num button:active{background:var(--soft)}
 .num input{flex:1;min-width:0;width:100%;background:none;border:0;text-align:center;
-  font-size:17px;font-weight:600;padding:11px 0;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+  font-size:16px;font-weight:600;padding:11px 1px;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
 .num input::-webkit-inner-spin-button,.num input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .num.flat{justify-content:center;color:var(--mut);font-size:14px;padding:11px 0}
 .tick{height:46px;border:1px solid var(--line);border-radius:12px;background:none;font-size:17px;color:var(--mut);
@@ -659,6 +700,21 @@ header h1.wtitle{font-size:19px;letter-spacing:-.3px}
 </style>
 </head>
 <body>
+<!-- شاشة الإقلاع: تنرسم قبل ما يشتغل أي جافاسكربت، فالتطبيق ما يفتح أبيض فاضي
+     زي صفحة ويب — يفتح بهويته زي أي تطبيق منزّل من المتجر. -->
+<div id="splash">
+  <div class="sp-in">
+    <span class="sp-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6.5 9v6M4.5 10v4"/><path d="M17.5 9v6M19.5 10v4"/><path d="M9 12h6"/>
+      </svg>
+    </span>
+    <b class="sp-name">تماريني</b>
+    <i class="sp-tag">ارفع. سجّل. شوف الفرق.</i>
+    <span class="sp-bar"><s></s></span>
+  </div>
+</div>
 <div id="app"></div>
 
 <div id="rest">

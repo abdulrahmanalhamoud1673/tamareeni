@@ -55,14 +55,14 @@ const EX = {
 };
 
 /* ===== برنامجك: الأوزان والتكرارات كما أعطيتني =====
-   العنصر الثالث (اختياري) = رقم السوبرست: التمارين التي تحمل نفس الرقم تُنفَّذ بلا راحة بينها */
+   كل تمرين لحاله براحة بعده — لا سوبرست (أُلغي ١٤ كانون الأول ٢٠٢٦ بطلبه) */
 const PROGRAM = {
   d1: { name: 'صدر وترايسبس', items: [
     ['incline_bar_press', [[10,12],[10,10],[10,8]]],
-    ['cable_press',       [[20,8],[20,8],[20,8]], 1],
-    ['cable_fly',         [[25,8],[25,8],[25,8]], 1],
-    ['decline_bar_press', [[10,8],[10,8],[10,8]], 2],
-    ['dips',              [[30,8],[30,8],[30,8]], 2],
+    ['cable_press',       [[20,8],[20,8],[20,8]]],
+    ['cable_fly',         [[25,8],[25,8],[25,8]]],
+    ['decline_bar_press', [[10,8],[10,8],[10,8]]],
+    ['dips',              [[30,8],[30,8],[30,8]]],
     ['flat_db_press',     [[14,10],[14,10],[14,10]]],
     ['dip_machine',       [[20,12],[20,10],[20,8]]],
     ['reverse_pushdown',  [[10,12],[10,12],[10,12]]],
@@ -93,7 +93,7 @@ const PROGRAM = {
     ['leg_ext',         [[18,12],[23,12],[29,12]]],
     ['leg_curl',        [[39,12],[45,12],[45,12]]],
     ['abd_add',         [[95,15],[95,15],[95,15]]],
-    ['calf_raise',      [[45,20],[45,20],[45,20]], 1],
+    ['calf_raise',      [[45,20],[45,20],[45,20]]],
     ['butterfly_situp', [[0,20],[0,20],[0,20]]],
     ['plank',           [[0,60],[0,60],[0,60]]],
     ['ab_wheel',        [[0,10],[0,10],[0,10]]],
@@ -562,6 +562,7 @@ function saveNote(id, v) {
 /* ===== العرض ===== */
 let page = 'home';
 // إعادة الرسم تحافظ على موضعك في الصفحة. مرّر true فقط عند الانتقال لشاشة أخرى.
+let lastTab = 0;                     // آخر تبويب كنت فيه — منه نعرف اتجاه الانتقال
 function render(toTop) {
   const y = window.scrollY;
   const OVERLAY = ['ask', 'report', 'body', 'food', 'records', 'classes', 'notif'];   // شاشات تُعرض حتى لو في تمرين شغّال
@@ -570,9 +571,18 @@ function render(toTop) {
   ({ home, workout, log, ask, report, body, food, records, classes, notif: notifPage }[active])();
   renderTabs(active);
   window.scrollTo(0, toTop ? 0 : y);
-  // حركة دخول خفيفة عند الانتقال لشاشة جديدة فقط — مش مع كل تحديث داخلي
-  // (تحديث وزن أو ✓) حتى ما تصير مزعجة وإنت بتسجّل مجموعاتك.
-  if (toTop) { app.classList.remove('in'); void app.offsetWidth; app.classList.add('in'); }
+  // حركة دخول عند الانتقال لشاشة جديدة فقط — مش مع كل تحديث داخلي (وزن أو ✓)
+  // حتى ما تصير مزعجة وإنت بتسجّل. الاتجاه بيتبع حركتك بين التبويبات مثل أي
+  // تطبيق أصلي: رايح لتبويب أبعد = الشاشة بتدخل من الجهة اللي رايح عليها،
+  // وصفحة مش من التبويبات (السجل، الأرقام) بتطلع من تحت كأنها انفتحت فوقها.
+  if (toTop) {
+    const i = TABS.findIndex(t => t[0] === active);
+    const dir = i < 0 || lastTab < 0 ? 'push' : i > lastTab ? 'next' : i < lastTab ? 'prev' : 'push';
+    if (i >= 0) lastTab = i;
+    app.classList.remove('in-next', 'in-prev', 'in-push');
+    void app.offsetWidth;                          // يجبر إعادة الحساب فتشتغل الحركة من جديد
+    app.classList.add('in-' + dir);
+  }
   document.body.classList.toggle('scrolled', window.scrollY > 4);
 }
 const go = p => { page = p; render(true); };
@@ -598,6 +608,58 @@ function renderTabs(active) {
   bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === active));
 }
 
+const WDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+// تحية حسب ساعة اليوم — أول إشي تشوفه لما تفتح التطبيق
+function greet() {
+  const d = new Date(), h = d.getHours();
+  const hi = h < 5 ? 'تصبح على خير' : h < 12 ? 'صباح الخير' : h < 17 ? 'مسا الخير' : 'مسا الخير';
+  return `${hi} · ${WDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
+// كم يوم صار من آخر تمرين (null = ما في ولا تمرين بعد)
+const daysOff = () => S.sessions.length ? since(S.sessions[S.sessions.length - 1].date) : null;
+
+/* لافتة الرجوع: الغياب مش نهاية الطريق. تطلع بس إذا بطّل يلعب فترة،
+   وبتقلّله حجم الخطوة الجاية بدل ما تعاتبه. */
+function comeback() {
+  const n = daysOff();
+  if (n == null || n < 10) return '';
+  const len = n < 21 ? `${plur(n, 'يوم', 'يومين', 'أيام', 'يوماً')}`
+    : n < 60 ? plur(Math.round(n / 7), 'أسبوع', 'أسبوعين', 'أسابيع', 'أسبوعاً')
+    : plur(Math.round(n / 30), 'شهر', 'شهرين', 'شهور', 'شهراً');
+  return `<div class="comeback">
+    <span class="cbi"><svg viewBox="0 0 24 24" ${ICON_S}>
+      <path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M19 3v3.6h-3.6"/></svg></span>
+    <div><b>صار لك ${len} بعيد عن الحديد</b>
+    <em>ما بتبلّش من الصفر — جسمك متذكّر. تمرين واحد اليوم وبترجع السكّة.</em></div>
+  </div>`;
+}
+
+// وزن مرفوع بصيغة مقروءة: طن لما يكبر الرقم، وإلا كيلو
+const liftFmt = kg => kg >= 1000
+  ? [(kg / 1000).toFixed(1).replace(/\.0$/, ''), 'طن'] : [Math.round(kg), 'كغم'];
+
+/* ثلاث أرقام تحت البطاقة الرئيسية. لو الأسبوع فاضي ما منعرض أصفار — الصفر
+   بيحبّط مش بيحمّس — منعرض مجموع كل اللي عمله من يوم ما بلّش: الرصيد ما بيضيع. */
+function hstats() {
+  if (!S.sessions.length) return '';
+  const w = weekStats(7);
+  if (w.days) {
+    const [v, u] = liftFmt(w.kg);
+    return hstatRow('هالأسبوع', [['تمارين', w.days, ''], ['مجموعات', w.sets, ''], ['رفعت', v, u]]);
+  }
+  let sets = 0, kg = 0;
+  for (const x of S.sessions) for (const e of x.entries) for (const t of e.sets) {
+    sets++; if (!ex(e.ex).sec) kg += (t.w || 0) * (t.r || 0);
+  }
+  const [v, u] = liftFmt(kg);
+  return hstatRow('رصيدك من يوم ما بلّشت', [
+    ['تمارين', S.sessions.length, ''], ['مجموعات', sets, ''], ['رفعت', v, u]]);
+}
+const hstatRow = (ttl, cells) => `<div class="hstttl">${ttl}</div>
+  <div class="hstats">${cells.map(([t, v, u]) =>
+    `<div class="hst"><b>${v}${u ? `<s>${u}</s>` : ''}</b><em>${t}</em></div>`).join('')}</div>`;
+
 function home() {
   const done = S.sessions;
   // آخر يوم برنامج فعلي — حصص الجيم ما بتدخل بترتيب الأيام الأربعة
@@ -612,7 +674,9 @@ function home() {
     `<div class="hlinks">
        <button class="link iconbtn${notif().on ? ' on' : ''}" onclick="go('notif')" aria-label="التنبيهات">${ICON.bell}</button>
        <button class="link" onclick="go('log')">السجل</button></div>`,
-    streak ? `<span class="streak">${plur(streak, 'أسبوع واحد', 'أسبوعين', 'أسابيع', 'أسبوعاً')} متتالي بلا انقطاع</span>` : 'كل تمرين بيتسجّل هون')}
+    streak ? `<span class="streak">${plur(streak, 'أسبوع واحد', 'أسبوعين', 'أسابيع', 'أسبوعاً')} متتالي بلا انقطاع</span>` : greet())}
+
+  ${comeback()}
 
   ${(() => {   // بطاقة رئيسية ليوم البرنامج التالي — أوضح خطوة تعملها اليوم
     const l = done.filter(s => s.day === next).pop();
@@ -625,6 +689,8 @@ function home() {
       <span class="hero-go">ابدأ</span>
     </button>`;
   })()}
+
+  ${hstats()}
 
   <div class="lbl">أو اختر يوم ثاني</div>
   <div class="daylist">
@@ -685,9 +751,9 @@ function start(k) {
   page = 'home'; askEx = null;      // اخرج من أي شاشة أخرى عند بدء تمرين
   S.active = {
     day: k, date: today(), start: Date.now(),
-    entries: PROGRAM[k].items.map(([id, sets, ss]) => {
+    entries: PROGRAM[k].items.map(([id, sets]) => {
       const l = last(id);
-      return { ex: id, ss: ss || null, sets: sets.map((s, i) => {
+      return { ex: id, sets: sets.map((s, i) => {
         const p = l && l.sets[i];
         return { w: p ? p.w : s[0], r: p ? p.r : s[1], done: false };
       })};
@@ -727,28 +793,12 @@ function workout() {
   </header>
 
   <div class="wbody" style="--dc:${dc}">
-  ${groupSS(a.entries).map(g =>
-    g.ss ? `<div class="ssgroup"><div class="sslabel">${g.idx.length > 1
-              ? 'سوبرست — بدون راحة بين التمرينين' : 'سوبرست'}</div>${g.idx.map(exSection).join('')}</div>`
-         : exSection(g.idx[0])).join('')}
+  ${a.entries.map((_, i) => exSection(i)).join('')}
   </div>
 
   <button class="btn" onclick="buzz(10);finish()">إنهاء التمرين</button>
   <button class="wcancel" onclick="cancel()">إلغاء التمرين بدون حفظ</button>`;
   clock();
-}
-
-// يجمع التمارين المتتالية التي تحمل نفس رقم السوبرست
-function groupSS(entries) {
-  const out = [];
-  for (let i = 0; i < entries.length; i++) {
-    if (entries[i].ss != null) {
-      const idx = [i];
-      while (i + 1 < entries.length && entries[i + 1].ss === entries[i].ss) idx.push(++i);
-      out.push({ ss: true, idx });
-    } else out.push({ ss: false, idx: [i] });
-  }
-  return out;
 }
 
 function exSection(i) {
@@ -834,10 +884,7 @@ function tick(i, j) {
       const h = exHistory(it.ex);
       if (h.length && cur > Math.max(...h.map(x => x.max))) msg('🏆 رقم قياسي جديد', 'pr');
     }
-    // داخل السوبرست: انتقل للتمرين التالي مباشرة بلا راحة
-    const nx = S.active.entries[i + 1];
-    const inSS = it.ss != null && nx && nx.ss === it.ss && nx.sets.some(x => !x.done);
-    if (!inSS && S.active.entries.some(e => e.sets.some(x => !x.done))) rest(REST_SEC);
+    if (S.active.entries.some(e => e.sets.some(x => !x.done))) rest(REST_SEC);
   }
   save(); render();
 }
@@ -2092,7 +2139,7 @@ function context() {
       const now = l ? l.sets.map(s => `${s.w}×${s.r}`).join('  ') : 'ما جرّبه بعد';
       const tgt = it[1].map(s => `${s[0]}×${s[1]}`).join('  ');
       const n = (S.notes || {})[id] ? ` | ملاحظته: ${S.notes[id]}` : '';
-      return `  ${i + 1}. ${ex(id).ar} (${ex(id).en})${it[2] ? ' [سوبرست]' : ''}`
+      return `  ${i + 1}. ${ex(id).ar} (${ex(id).en})`
            + `\n     آخر أداء: ${now} | المستهدف: ${tgt}${n}`;
     }).join('\n');
     const l = S.sessions.filter(s => s.day === k).pop();
@@ -2207,6 +2254,19 @@ async function gemini(parts, history, opts) {
 seedInBody();
 buildTabbar();
 render();
+// شاشة الإقلاع تروح بعد ما الواجهة تكون جاهزة فعلاً (والخطوط نزلت)، مع حد أدنى
+// قصير حتى ما ترفّ بسرعة وتبيّن كأنها غلطة.
+(function hideSplash() {
+  const el = $('#splash'); if (!el) return;
+  const MIN = 620, t0 = performance.now();
+  const fonts = document.fonts ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+  Promise.race([fonts, new Promise(r => setTimeout(r, 1600))]).then(() => {
+    setTimeout(() => {
+      el.classList.add('gone');
+      setTimeout(() => el.remove(), 500);
+    }, Math.max(0, MIN - (performance.now() - t0)));
+  });
+})();
 // خط فاصل يظهر تحت الترويسة اللاصقة فقط لما تنزل بالصفحة
 addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 4), { passive: true });
 // المتصفح بشكل افتراضي بيفحص وجود نسخة جديدة من sw.js كل ٢٤ ساعة تقريباً بس —

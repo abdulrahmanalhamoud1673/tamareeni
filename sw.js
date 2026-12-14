@@ -1,4 +1,4 @@
-const CACHE = 'tamareeni-v54';
+const CACHE = 'tamareeni-v55';
 const STATE_CACHE = 'tamareeni-state';   // مرآة تفضيلاتك — ما بتتمسح مع تحديث النسخة
 const ASSETS = ['./', './index.html', './app.js', './manifest.json', './icon-192.png', './icon-512.png',
   './fonts/plex-arabic-400.woff2', './fonts/plex-latin-400.woff2',
